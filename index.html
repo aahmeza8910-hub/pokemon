@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokemon Pack Store</title>
+
+<style>
+body{
+font-family:Arial,sans-serif;
+background:#0f172a;
+color:white;
+padding:20px;
+max-width:900px;
+margin:auto;
+}
+
+.container{
+background:#1e293b;
+padding:25px;
+border-radius:15px;
+}
+
+h1{
+text-align:center;
+color:gold;
+}
+
+input,select{
+width:100%;
+padding:12px;
+margin:10px 0;
+border:none;
+border-radius:8px;
+}
+
+button{
+padding:12px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:bold;
+}
+
+.buy-btn{
+width:100%;
+background:#22c55e;
+color:white;
+}
+
+.admin-btn{
+background:#2563eb;
+color:white;
+margin-top:10px;
+}
+
+.admin{
+display:none;
+margin-top:20px;
+padding:20px;
+background:#334155;
+border-radius:10px;
+}
+
+.order{
+background:#475569;
+padding:10px;
+border-radius:8px;
+margin:8px 0;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>⚡ Pokemon Limited Packs ⚡</h1>
+
+<p>10 Cards Per Pack</p>
+
+<input
+type="text"
+id="customerName"
+placeholder="Full Name">
+
+<select id="customerClass">
+<option value="">Choose Class</option>
+<option>7A</option>
+<option>7B</option>
+<option>7C</option>
+<option>8A</option>
+<option>8B</option>
+<option>8C</option>
+<option>9A</option>
+<option>9B</option>
+</select>
+
+<input
+type="number"
+id="quantity"
+min="1"
+max="4"
+value="1">
+
+<h2 id="price">
+Total: 5 SAR
+</h2>
+
+<button
+class="buy-btn"
+onclick="buyPacks()">
+Buy Packs
+</button>
+
+<br><br>
+
+<button
+class="admin-btn"
+onclick="openAdmin()">
+Admin Panel
+</button>
+
+<div
+id="adminPanel"
+class="admin">
+
+<input
+type="password"
+id="adminPassword"
+placeholder="Password">
+
+<button onclick="loginAdmin()">
+Login
+</button>
+
+<div
+id="adminArea"
+style="display:none;">
+
+<h3>Stock Control</h3>
+
+<p id="remainingStock"></p>
+
+<input
+type="number"
+id="addStock"
+placeholder="Add Packs">
+
+<button onclick="addPacks()">
+Add Packs
+</button>
+
+<br><br>
+
+<input
+type="number"
+id="removeStock"
+placeholder="Remove Packs">
+
+<button onclick="removePacks()">
+Remove Packs
+</button>
+
+<h3>Orders</h3>
+
+<div id="ordersList"></div>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const PACK_PRICE = 5;
+const ADMIN_PASSWORD = "pokemon123";
+
+let packs =
+JSON.parse(
+localStorage.getItem("packs")
+);
+
+if(!packs){
+
+packs=[];
+
+for(let i=0;i<36;i++){
+
+packs.push({
+sold:false
+});
+
+}
+
+savePacks();
+
+}
+
+function savePacks(){
+
+localStorage.setItem(
+"packs",
+JSON.stringify(packs)
+);
+
+}
+
+function availableStock(){
+
+return packs.filter(
+p=>!p.sold
+).length;
+
+}
+
+document
+.getElementById("quantity")
+.addEventListener(
+"input",
+function(){
+
+let qty =
+parseInt(this.value)||1;
+
+if(qty>4){
+qty=4;
+this.value=4;
+}
+
+document
+.getElementById("price")
+.innerText =
+"Total: " +
+(qty*PACK_PRICE)
++ " SAR";
+
+});
+
+function buyPacks(){
+
+let name =
+document
+.getElementById(
+"customerName"
+)
+.value.trim();
+
+let studentClass =
+document
+.getElementById(
+"customerClass"
+)
+.value;
+
+let qty =
+parseInt(
+document
+.getElementById(
+"quantity"
+)
+.value
+);
+
+if(
+!/^[A-Za-z ]{4,50}$/
+.test(name)
+){
+
+alert(
+"Enter your real full name."
+);
+
+return;
+
+}
+
+if(
+studentClass===""){
+alert(
+"Choose your class."
+);
+return;
+}
+
+const today =
+new Date()
+.toDateString();
+
+let daily =
+JSON.parse(
+localStorage.getItem(
+"dailyLimit"
+)
+);
+
+if(
+!daily ||
+daily.date!==today
+){
+
+daily={
+date:today,
+count:0
+};
+
+}
+
+if(
+daily.count+qty>4
+){
+
+alert(
+"Maximum 4 packs per day."
+);
+
+return;
+
+}
+
+if(
+availableStock()<qty
+){
+
+alert(
+"Currently unavailable."
+);
+
+return;
+
+}
+
+for(
+let i=0;
+i<qty;
+i++
+){
+
+let pack =
+packs.find(
+p=>!p.sold
+);
+
+if(pack){
+pack.sold=true;
+}
+
+}
+
+savePacks();
+
+daily.count+=qty;
+
+localStorage.setItem(
+"dailyLimit",
+JSON.stringify(daily)
+);
+
+let orders =
+JSON.parse(
+localStorage.getItem(
+"orders"
+)
+)||[];
+
+orders.push({
+
+name:name,
+class:studentClass,
+packs:qty,
+total:qty*5,
+date:new Date()
+.toLocaleString()
+
+});
+
+localStorage.setItem(
+"orders",
+JSON.stringify(
+orders
+)
+);
+
+alert(
+"Purchase successful!"
+);
+
+loadOrders();
+updateAdmin();
+
+}
+
+function openAdmin(){
+
+document
+.getElementById(
+"adminPanel"
+)
+.style.display=
+"block";
+
+}
+
+function loginAdmin(){
+
+if(
+document
+.getElementById(
+"adminPassword"
+)
+.value===ADMIN_PASSWORD
+){
+
+document
+.getElementById(
+"adminArea"
+)
+.style.display=
+"block";
+
+loadOrders();
+
+updateAdmin();
+
+}
+
+else{
+
+alert(
+"Wrong password"
+);
+
+}
+
+}
+
+function updateAdmin(){
+
+document
+.getElementById(
+"remainingStock"
+)
+.innerText=
+"Remaining Packs: "
++ availableStock();
+
+}
+
+function addPacks(){
+
+let amount =
+parseInt(
+document
+.getElementById(
+"addStock"
+)
+.value
+);
+
+if(!amount)return;
+
+for(
+let i=0;
+i<amount;
+i++
+){
+
+packs.push({
+sold:false
+});
+
+}
+
+savePacks();
+
+updateAdmin();
+
+}
+
+function removePacks(){
+
+let amount =
+parseInt(
+document
+.getElementById(
+"removeStock"
+)
+.value
+);
+
+if(!amount)return;
+
+let removed=0;
+
+for(
+let i=packs.length-1;
+i>=0;
+i--
+){
+
+if(
+!packs[i].sold
+){
+
+packs.splice(i,1);
+
+removed++;
+
+if(
+removed===amount
+){
+break;
+}
+
+}
+
+}
+
+savePacks();
+
+updateAdmin();
+
+}
+
+function loadOrders(){
+
+let orders =
+JSON.parse(
+localStorage.getItem(
+"orders"
+)
+)||[];
+
+let html="";
+
+orders
+.slice()
+.reverse()
+.forEach(order=>{
+
+html+=`
+<div class="order">
+<b>${order.name}</b><br>
+Class: ${order.class}<br>
+Bought: ${order.packs} pack(s)<br>
+Paid: ${order.total} SAR
+</div>
+`;
+
+});
+
+document
+.getElementById(
+"ordersList"
+)
+.innerHTML=
+html;
+
+}
+
+</script>
+
+</body>
+</html>
